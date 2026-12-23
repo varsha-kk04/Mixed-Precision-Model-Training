@@ -1,648 +1,392 @@
-\# Experiment 7: Mixed Precision Model Training
+# Experiment 7: Mixed Precision Model Training
 
+## 1. Introduction
 
+Mixed Precision Training is a deep learning technique that combines different numerical precisions to improve training performance and reduce GPU memory usage.
 
-\## 1. Introduction
+Traditional deep learning training commonly uses 32-bit floating-point precision (FP32). Automatic Mixed Precision (AMP) uses lower precision, such as FP16, for selected operations while keeping other operations in FP32 when needed.
 
+In this experiment, a Convolutional Neural Network (CNN) is trained on the CIFAR-10 dataset using both FP32 and AMP. Their execution time, test accuracy, and GPU memory consumption are compared.
 
+## 2. Objectives
 
-Mixed Precision Training is a deep learning technique that uses different numerical precisions during model training to improve computational performance and reduce GPU memory consumption.
+1. Implement a CNN model using PyTorch.
+2. Train the model using standard FP32 precision.
+3. Use Automatic Mixed Precision with `autocast`.
+4. Understand the purpose of `GradScaler`.
+5. Compare FP32 and AMP training performance.
+6. Evaluate batch sizes 32, 64, 128, and 256.
+7. Visualize execution time, accuracy, and GPU memory usage.
 
-
-
-Normally, deep learning models use 32-bit floating-point (FP32) precision for calculations. Mixed Precision Training uses a combination of FP32 and 16-bit floating-point (FP16) operations.
-
-
-
-In this experiment, FP32 training is compared with Automatic Mixed Precision (AMP) using a Convolutional Neural Network (CNN) on the CIFAR-10 dataset.
-
-
-
-The experiment evaluates:
-
-\- Training execution time.
-
-\- Test accuracy.
-
-\- GPU memory consumption.
-
-\- Effect of different batch sizes.
-
-\- Performance improvement using Automatic Mixed Precision.
-
-
-
-\## 2. Objectives
-
-
-
-1\. Implement a CNN model using PyTorch.
-
-2\. Perform baseline training using FP32 precision.
-
-3\. Implement Automatic Mixed Precision using autocast.
-
-4\. Understand the role of GradScaler during mixed precision training.
-
-5\. Compare FP32 and AMP performance.
-
-6\. Evaluate different batch sizes: 32, 64, 128 and 256.
-
-7\. Visualize execution time, accuracy and GPU memory usage.
-
-
-
-\## 3. System Configuration
-
-
-
-The experiment was performed on the following hardware and software configuration.
-
-
+## 3. System Configuration
 
 | Parameter | Configuration |
-
 |---|---|
-
 | Operating System | Windows 11 |
-
 | GPU | NVIDIA GeForce RTX 5060 Ti |
-
-| GPU Memory | 15.9 GB |
-
+| GPU Memory | Approximately 15.9 GB |
 | Compute Capability | 12.0 |
-
 | Tensor Core Support | Yes |
-
-| Python Version | 3.12.10 |
-
-| PyTorch Version | 2.12.0.dev20260408+cu128 |
-
-| CUDA Availability | True |
-
+| Python | 3.12.10 |
+| PyTorch | 2.12.0.dev20260408+cu128 |
+| CUDA Available | True |
 | Dataset | CIFAR-10 |
 
+### System information
 
+![System information screenshot](screenshots/01_system_info.png)
 
-\### System Information Screenshot
+## 4. Dataset Description
 
+The CIFAR-10 dataset contains 60,000 colour images divided into 10 classes.
 
+- 50,000 training images
+- 10,000 test images
+- Image dimensions: 32 × 32 pixels
+- Colour channels: Red, Green, and Blue
+- Number of classes: 10
 
-!\[System Information](screenshots/01\_system\_info.png)
+The training set is used to train the CNN. The test set is used to evaluate its classification accuracy.
 
+The dataset is downloaded by the torchvision dataset loader when it is not already available locally. The dataset files are excluded from this Git repository using `.gitignore`.
 
+## 5. CNN Model Architecture
 
-\## 4. Dataset Description
-
-
-
-The CIFAR-10 dataset is used for training and testing the CNN model.
-
-
-
-It contains 60,000 color images belonging to 10 different classes.
-
-
-
-\- 50,000 training images.
-
-\- 10,000 testing images.
-
-\- Image dimensions: 32 × 32 pixels.
-
-\- Three color channels: Red, Green and Blue.
-
-\- Number of classes: 10.
-
-
-
-The dataset is divided into training and testing sets to evaluate model performance.
-
-
-
-\## 5. CNN Model Architecture
-
-
-
-A Convolutional Neural Network (CNN) is implemented using PyTorch.
-
-
-
-The model consists of four convolutional blocks.
-
-
+A Convolutional Neural Network is implemented using PyTorch. The model contains four convolutional blocks followed by a classification layer.
 
 | Layer | Configuration |
-
 |---|---|
-
 | Convolution Block 1 | 3 input channels → 64 output channels |
-
 | Convolution Block 2 | 64 → 128 channels |
-
 | Convolution Block 3 | 128 → 256 channels |
-
 | Convolution Block 4 | 256 → 256 channels |
-
 | Activation | ReLU |
-
 | Normalization | Batch Normalization |
-
 | Pooling | Max Pooling |
-
 | Final Pooling | Adaptive Average Pooling |
+| Output Layer | Fully connected layer with 10 outputs |
 
-| Output Layer | Fully Connected, 10 classes |
+The model uses the Adam optimizer and Cross Entropy Loss.
 
+## 6. Concepts Used
 
+### 6.1 FP32 Training
 
-The model uses the Adam optimizer and Cross Entropy Loss for classification.
+FP32 represents each floating-point value using 32 bits.
 
+**Advantages**
+- Provides stable numerical calculations.
+- Is a widely used standard for model training.
 
+**Limitations**
+- Uses more memory than lower-precision representations.
+- May take longer than mixed-precision training on supported GPUs.
 
-\## 6. Concepts Used
+### 6.2 Automatic Mixed Precision (AMP)
 
+AMP automatically selects suitable numerical precision for supported operations. On this experiment's CUDA setup, it uses FP16 for suitable operations while model parameters remain in FP32.
 
+**Benefits**
+- Can reduce GPU memory consumption.
+- Can improve training speed on supported GPUs.
+- Can make use of GPU Tensor Core hardware where supported.
 
-\### 6.1 FP32 Training
+### 6.3 Autocast
 
-
-
-FP32 uses 32-bit floating-point numbers for model calculations.
-
-
-
-Advantages:
-
-\- Stable numerical calculations.
-
-\- Good accuracy.
-
-\- Standard training approach.
-
-
-
-Disadvantage:
-
-\- Requires more GPU memory compared with mixed precision.
-
-\- Can take more computation time.
-
-
-
-\### 6.2 Automatic Mixed Precision (AMP)
-
-
-
-AMP automatically selects suitable numerical precision for supported operations.
-
-
-
-It uses FP16 for suitable calculations while keeping model parameters in FP32.
-
-
-
-Advantages:
-
-\- Reduces GPU memory usage.
-
-\- Can improve training speed.
-
-\- Uses GPU Tensor Core capabilities where supported.
-
-
-
-\### 6.3 Autocast
-
-
-
-Autocast automatically selects the appropriate precision for supported operations.
-
-
+`autocast` automatically selects the data type for eligible operations within its context.
 
 Example:
 
-
-
 ```python
-
-with torch.autocast(device\_type="cuda", dtype=torch.float16):
-
-&#x20;   outputs = model(inputs)
-
-&#x20;   loss = criterion(outputs, labels)
-
+with torch.autocast(device_type="cuda", dtype=torch.float16):
+    outputs = model(inputs)
+    loss = criterion(outputs, labels)
 ```
 
+### 6.4 GradScaler
 
+FP16 values have a smaller numerical range than FP32 values. During backpropagation, very small gradients may underflow.
 
-\### 6.4 GradScaler
-
-
-
-GradScaler helps prevent numerical underflow during FP16 training.
-
-
-
-It scales the loss before backpropagation and adjusts the scaling factor during training.
-
-
+`GradScaler` helps reduce this problem by scaling the loss before backpropagation and adjusting the scale during training.
 
 Example:
 
-
-
 ```python
-
 scaler = torch.amp.GradScaler("cuda")
 
-
-
 scaler.scale(loss).backward()
-
 scaler.step(optimizer)
-
 scaler.update()
-
 ```
 
+## 7. Implementation and Execution
 
-
-\## 7. Implementation Details
-
-
-
-The experiment was implemented using Python and PyTorch.
-
-
-
-\### Step 0: System Configuration Check
-
-
-
-The GPU, PyTorch version, CUDA availability, compute capability and GPU memory were checked.
-
-
-
-File: `step0\_check.py`
-
-
-
-Command:
-
-
+Run the commands from the project directory:
 
 ```cmd
-
-python step0\_check.py
-
+cd C:\Users\PowerX\Documents\Experiment8_MixedPrecision
 ```
 
+### Step 0: Check the system configuration
 
+**File:** `step0_check.py`
 
-\### Step 1: Common Implementation
-
-
-
-File: `lab\_common.py`
-
-
-
-This file contains:
-
-\- CIFAR-10 dataset loading.
-
-\- Data preprocessing.
-
-\- CNN model definition.
-
-\- Training and testing functions.
-
-\- FP32 and AMP execution logic.
-
-\- Training time measurement.
-
-\- Accuracy measurement.
-
-\- GPU memory measurement.
-
-\- Results storage in CSV format.
-
-
-
-\### Step 2: FP32 Baseline Training
-
-
-
-File: `step2\_fp32.py`
-
-
-
-The CNN model was trained using standard FP32 precision with batch size 128 for 5 epochs.
-
-
-
-Command:
-
-
+This script checks the Python/PyTorch environment, CUDA availability, GPU details, and device properties.
 
 ```cmd
-
-python step2\_fp32.py
-
+python step0_check.py
 ```
 
+### Step 1: Common implementation
 
+**File:** `lab_common.py`
 
-Observed results:
+This file contains shared experiment components, including:
 
+- CIFAR-10 dataset loading and preprocessing
+- CNN model definition
+- Training and evaluation functions
+- FP32 and AMP execution logic
+- Execution-time and accuracy measurement
+- GPU memory measurement
+- Saving measurements to `results.csv`
 
+### Step 2: FP32 baseline training
+
+**File:** `step2_fp32.py`
+
+The CNN was trained using FP32 precision with batch size 128 for 5 epochs.
+
+```cmd
+python step2_fp32.py
+```
+
+Measured results:
 
 | Metric | FP32 |
-
 |---|---:|
-
-| Batch Size | 128 |
-
+| Batch size | 128 |
 | Epochs | 5 |
+| Average epoch time | 6.29 s |
+| Total training time | 52.46 s |
+| Final test accuracy | 66.01% |
+| Peak GPU memory | 4958 MB |
 
-| Average Epoch Time | 6.29 seconds |
+#### FP32 training output
 
-| Total Training Time | 52.46 seconds |
+![FP32 training screenshot](screenshots/02_fp32_training.png)
 
-| Final Test Accuracy | 66.01% |
+### Step 3A: Autocast demonstration
 
-| Peak GPU Memory | 4958 MB |
+**File:** `step3_see_autocast.py`
 
-
-
-\#### FP32 Execution Screenshot
-
-
-
-!\[FP32 Training](screenshots/02\_fp32\_training.png)
-
-
-
-\### Step 3: Automatic Mixed Precision Training
-
-
-
-This step contains two parts.
-
-
-
-\#### Part A: Autocast Demonstration
-
-
-
-File: `step3\_see\_autocast.py`
-
-
-
-Command:
-
-
+This script demonstrates the data type used by eligible operations with and without autocast.
 
 ```cmd
-
-python step3\_see\_autocast.py
-
+python step3_see_autocast.py
 ```
 
+#### Autocast output
 
+![Autocast demonstration screenshot](screenshots/03_autocast_demo.png)
 
-The output demonstrated the effect of autocast.
+### Step 3B: AMP training
 
+**File:** `step3_amp.py`
 
-
-\- Without autocast: Output dtype was FP32.
-
-\- With autocast: Output dtype was FP16.
-
-
-
-\#### Autocast Screenshot
-
-
-
-!\[Autocast Demonstration](screenshots/03\_autocast\_demo.png)
-
-
-
-\#### Part B: AMP Training
-
-
-
-File: `step3\_amp.py`
-
-
-
-The same CNN model was trained using Automatic Mixed Precision with batch size 128 for 5 epochs.
-
-
-
-Command:
-
-
+The same CNN was trained using Automatic Mixed Precision with batch size 128 for 5 epochs.
 
 ```cmd
-
-python step3\_amp.py
-
+python step3_amp.py
 ```
 
-
-
-Observed results:
-
-
+Measured results:
 
 | Metric | AMP |
-
 |---|---:|
-
-| Batch Size | 128 |
-
+| Batch size | 128 |
 | Epochs | 5 |
+| Average epoch time | 3.51 s |
+| Total training time | 41.04 s |
+| Final test accuracy | 67.35% |
+| Peak GPU memory | 2159 MB |
 
-| Average Epoch Time | 3.51 seconds |
+#### AMP training output
 
-| Total Training Time | 41.04 seconds |
+![AMP training screenshot](screenshots/04_amp_training.png)
 
-| Final Test Accuracy | 67.35% |
+### Step 4: Batch-size sweep
 
-| Peak GPU Memory | 2159 MB |
+**File:** `step4_sweep.py`
 
-
-
-\#### AMP Execution Screenshot
-
-
-
-!\[AMP Training](screenshots/04\_amp\_training.png)
-
-
-
-\### Step 4: Batch Size Comparison
-
-
-
-File: `step4\_sweep.py`
-
-
-
-The experiment was conducted using four batch sizes:
-
-
-
-\- 32
-
-\- 64
-
-\- 128
-
-\- 256
-
-
-
-Each batch size was tested with both FP32 and AMP.
-
-
-
-Command:
-
-
+Both FP32 and AMP were evaluated using batch sizes 32, 64, 128, and 256. Each configuration was trained for 5 epochs.
 
 ```cmd
-
-python step4\_sweep.py
-
+python step4_sweep.py
 ```
 
+#### Batch sweep output — part 1
 
+![Batch sweep part 1 screenshot](screenshots/05_batch_sweep_part1.png)
 
-The objective was to understand how changing batch size affects execution time, accuracy and memory consumption.
+#### Batch sweep output — part 2
 
+![Batch sweep part 2 screenshot](screenshots/06_batch_sweep_part2.png)
 
+### Step 5: Performance comparison and graph generation
 
-\#### Batch Sweep Execution Screenshots
+**File:** `step5_compare.py`
 
-
-
-!\[Batch Sweep Part 1](screenshots/05\_batch\_sweep\_part1.png)
-
-
-
-!\[Batch Sweep Part 2](screenshots/06\_batch\_sweep\_part2.png)
-
-
-
-\### Step 5: Performance Comparison and Graph Generation
-
-
-
-File: `step5\_compare.py`
-
-
-
-Command:
-
-
+This script reads `results.csv`, selects the latest result for each precision mode and batch size, calculates comparison metrics, and generates graphs.
 
 ```cmd
-
-python step5\_compare.py
-
+python step5_compare.py
 ```
 
+## 8. Experimental Results
 
+### 8.1 FP32 and AMP comparison at batch size 128
 
-This program:
-
-\- Reads experimental results from `results.csv`.
-
-\- Keeps the latest result for each mode and batch size.
-
-\- Calculates speed-up.
-
-\- Calculates GPU memory savings.
-
-\- Compares final accuracy.
-
-\- Generates the comparison graph.
-
-
-
-The program generates the following graphs.
-
-
-
-\## 8. Experimental Results
-
-
-
-\### Table 1: System Details
-
-
-
-| Parameter | Value |
-
-|---|---|
-
-| GPU | NVIDIA GeForce RTX 5060 Ti |
-
-| GPU Memory | 15.9 GB |
-
-| Compute Capability | 12.0 |
-
-| Tensor Cores | Yes |
-
-| PyTorch | 2.12.0.dev20260408+cu128 |
-
-| Dataset | CIFAR-10 |
-
-
-
-\### Table 2: FP32 vs AMP at Batch Size 128
-
-
-
-The following values are from the standalone FP32 and AMP training runs.
-
-
+The following table shows the standalone FP32 and AMP training runs.
 
 | Metric | FP32 | AMP |
-
 |---|---:|---:|
+| Batch size | 128 | 128 |
+| Average epoch time | 6.29 s | 3.51 s |
+| Total training time | 52.46 s | 41.04 s |
+| Final test accuracy | 66.01% | 67.35% |
+| Peak GPU memory | 4958 MB | 2159 MB |
 
-| Batch Size | 128 | 128 |
+**Average epoch speed-up**
 
-| Average Epoch Time | 6.29 s | 3.51 s |
+Speed-up = FP32 average epoch time ÷ AMP average epoch time
 
-| Total Training Time | 52.46 s | 41.04 s |
+= 6.29 ÷ 3.51
 
-| Final Accuracy | 66.01% | 67.35% |
+= **1.79×**
 
-| Peak GPU Memory | 4958 MB | 2159 MB |
+**Average epoch time reduction**
 
+= ((6.29 − 3.51) ÷ 6.29) × 100
 
+= **44.2%**
 
-Performance calculations:
+**Peak GPU memory reduction**
 
+= ((4958 − 2159) ÷ 4958) × 100
 
+= **56.5%**
 
-\*\*Speed-up\*\*
+AMP achieved a higher measured test accuracy in this standalone run, with a difference of 1.34 percentage points.
 
+### 8.2 Batch-size sweep results
 
+The following table contains the latest recorded result for each precision mode and batch size in the experiment's batch sweep.
 
-Speed-up = FP32 Average Epoch Time / AMP Average Epoch Time
+| Batch size | Mode | Average epoch time (s) | Total time (s) | Accuracy (%) | Peak memory (MB) |
+|---:|---|---:|---:|---:|---:|
+| 32 | FP32 | 5.15 | 34.81 | 74.05 | 4955 |
+| 32 | AMP | 5.88 | 36.45 | 75.00 | 2095 |
+| 64 | FP32 | 5.45 | 29.16 | 75.72 | 1017 |
+| 64 | AMP | 3.86 | 22.39 | 70.91 | 767 |
+| 128 | FP32 | 5.84 | 33.05 | 63.96 | 1018 |
+| 128 | AMP | 3.52 | 23.85 | 66.88 | 769 |
+| 256 | FP32 | 6.04 | 32.51 | 61.47 | 1511 |
+| 256 | AMP | 3.55 | 21.21 | 62.63 | 769 |
 
+**Note:** The standalone batch-128 results in Section 8.1 are separate runs from the batch-128 entries in this sweep. Training runs can produce different measured times and accuracies.
 
+### 8.3 Graphical analysis
 
-= 6.29 / 3.51
+#### Average execution time
 
+![Average execution time comparison](graphs/01_execution_time.png)
 
+#### Test accuracy
 
-= 1
+![Test accuracy comparison](graphs/02_accuracy.png)
 
+#### GPU memory consumption
+
+![GPU memory comparison](graphs/03_gpu_memory.png)
+
+#### Overall comparison
+
+![Overall FP32 and AMP comparison](graphs/comparison.png)
+
+### 8.4 Batch-size observations
+
+- At batch size 32, AMP used less recorded peak GPU memory, but its average epoch time was higher than FP32.
+- At batch sizes 64, 128, and 256, AMP had lower average epoch time than FP32 in the recorded sweep.
+- AMP used less recorded peak GPU memory for all four batch sizes.
+- Accuracy varied across batch sizes and precision modes. Faster training does not necessarily mean higher accuracy.
+- Batch size 256 was the largest batch size tested successfully in this experiment. Larger batch sizes were not evaluated.
+
+## 9. Execution Comparison Screenshot
+
+![Final comparison output](screenshots/07_comparison_output.png)
+
+## 10. Discussion
+
+### 1. What is the main purpose of mixed precision training?
+
+It aims to improve training performance and reduce memory consumption by using lower precision for suitable operations while retaining higher precision where needed.
+
+### 2. What is the role of autocast?
+
+Autocast automatically selects an appropriate data type for supported operations during the forward pass.
+
+### 3. Why is GradScaler used?
+
+GradScaler scales the loss to help prevent small FP16 gradients from underflowing during backpropagation.
+
+### 4. Does AMP always provide higher accuracy?
+
+No. Accuracy depends on the model, dataset, batch size, training process, and numerical behaviour. AMP is mainly used to improve performance and memory efficiency.
+
+### 5. Why does batch size affect training?
+
+Batch size determines how many samples are processed in one iteration. It affects memory usage, execution time, and training behaviour.
+
+## 11. Project Structure
+
+```text
+Experiment8_MixedPrecision/
+│
+├── README.md
+├── .gitignore
+├── lab_common.py
+├── results.csv
+│
+├── step0_check.py
+├── step2_fp32.py
+├── step3_amp.py
+├── step3_see_autocast.py
+├── step4_sweep.py
+├── step5_compare.py
+│
+├── graphs/
+│   ├── 01_execution_time.png
+│   ├── 02_accuracy.png
+│   ├── 03_gpu_memory.png
+│   └── comparison.png
+│
+└── screenshots/
+    ├── 01_system_info.png
+    ├── 02_fp32_training.png
+    ├── 03_autocast_demo.png
+    ├── 04_amp_training.png
+    ├── 05_batch_sweep_part1.png
+    ├── 06_batch_sweep_part2.png
+    └── 07_comparison_output.png
+```
+
+The `data/` and `__pycache__/` directories are excluded from version control by `.gitignore`.
+
+## 12. Conclusion
+
+This experiment compared standard FP32 training with Automatic Mixed Precision training using a CNN on the CIFAR-10 dataset.
+
+In the standalone batch-size-128 runs, AMP reduced average epoch time from 6.29 seconds to 3.51 seconds and reduced recorded peak GPU memory from 4958 MB to 2159 MB. The measured test accuracy was 67.35% for AMP and 66.01% for FP32.
+
+The batch-size sweep also showed that the effect of AMP depends on the batch size. Overall, the experiment demonstrated how mixed precision can improve training speed and reduce GPU memory usage on a supported GPU, while accuracy should be evaluated for each configuration.
